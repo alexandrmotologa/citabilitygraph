@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+:root {
+  --surface-paper: #ffffff;
+  --surface-canvas: #f5f7fa;
+  --surface-subtle: #eef2f6;
+  --border-crisp: #dde3ea;
+  --border-strong: #c5ced9;
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #526071;
+  --accent-cobalt: #1d4ed8;
+  --accent-cobalt-hover: #1e40af;
+  --accent-cobalt-soft: #eff6ff;
+  --status-cited: #059669;
+  --status-cited-bg: #ecfdf5;
+  --status-cited-border: #a7f3d0;
+  --status-partial: #d97706;
+  --status-partial-bg: #fffbeb;
+  --status-partial-border: #fde68a;
+  --status-invisible: #64748b;
+  --status-invisible-bg: #f8fafc;
+  --status-invisible-border: #cbd5e1;
+  --status-fluff: #b45309;
+  --shadow-hairline: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-raised: 0 8px 24px -12px rgba(15, 23, 42, 0.14);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #dbeafe;
+  color: var(--ink-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-cobalt);
+  outline-offset: 2px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-btn,
+.ui-tab,
+.ui-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ui-panel {
+  background-color: var(--surface-paper);
+  border: 1px solid var(--border-crisp);
+  box-shadow: var(--shadow-hairline);
+}
+
+.fluff-mark {
+  background-color: #fef3c7;
+  color: #78350f;
+  text-decoration: underline;
+  text-decoration-color: #d97706;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.placeholder-mark {
+  background-color: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
