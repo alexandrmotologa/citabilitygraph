@@ -65,7 +65,12 @@ def _strip_fluff_phrases(text: str) -> tuple[str, int]:
 def _resolve_orphan_opener(heading: str, title: str, text: str) -> tuple[str, bool]:
     stripped = text.lstrip()
     low = stripped.lower()
-    subject = title if heading.lower() in {"overview", "introduction", "untitled"} else f"{title} ({heading})"
+    if heading.lower() in {"overview", "introduction", "untitled"} or heading.lower() == title.lower():
+        subject = title
+    elif title.lower() in heading.lower():
+        subject = heading
+    else:
+        subject = f"{title} ({heading})"
     for opener in ORPHAN_OPENERS:
         if low.startswith(opener):
             remainder = stripped[len(opener):].lstrip(" ,:-")
