@@ -188,7 +188,11 @@ def test_api_end_to_end_sqlite_lifecycle() -> None:
         # Get detail
         detail = client.get(f"/api/audits/{audit_id}")
         assert detail.status_code == 200
-        assert detail.json()["audit_id"] == audit_id
+        detail_json = detail.json()
+        assert detail_json["audit_id"] == audit_id
+        assert detail_json["document_title"]
+        assert detail_json["total_words_before"] > 0
+        assert detail_json["total_words_after"] >= detail_json["total_words_before"]
 
         # Delete
         deleted = client.delete(f"/api/audits/{audit_id}")
@@ -198,3 +202,99 @@ def test_api_end_to_end_sqlite_lifecycle() -> None:
         # Verify 404 after deletion
         missing = client.get(f"/api/audits/{audit_id}")
         assert missing.status_code == 404
+
+
+def test_dns_rebinding_pinned_backend_blocks_private_ip(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    from citabilitygraph.fetcher import _PinnedPublicNetworkBackend
+
+    backend = _PinnedPublicNetworkBackend("example.com", "127.0.0.1")
+    with pytest.raises(FetchSecurityError):
+        backend.connect_tcp("example.com", 443)
+
+    # Secondary unexpected host resolves and rejects loopback IP
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_args, **_kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 443))],
+    )
+    other = _PinnedPublicNetworkBackend("example.com", "93.184.216.34")
+    with pytest.raises(FetchSecurityError):
+        other.connect_tcp("evil.example", 443)
+
+
+def test_rate_limit_key_ignores_spoofed_leftmost_xff() -> None:
+    from starlette.requests import Request
+
+    from citabilitygraph.server import _client_bucket_key
+
+    def make_req(headers: list[tuple[bytes, bytes]]) -> Request:
+        return Request({"type": "http", "headers": headers, "client": ("203.0.113.5", 12345)})
+
+    req_a = make_req([(b"x-forwarded-for", b"1.1.1.1, 198.51.100.9")])
+    req_b = make_req([(b"x-forwarded-for", b"2.2.2.2, 198.51.100.9")])
+    assert _client_bucket_key(req_a, "audit") == _client_bucket_key(req_b, "audit")
+
+    req_vercel = make_req(
+        [(b"x-vercel-forwarded-for", b"198.51.100.42"), (b"x-forwarded-for", b"8.8.8.8, 9.9.9.9")]
+    )
+    assert "198.51.100.42" in _client_bucket_key(req_vercel, "audit")
+
+
+def test_placeholder_jsonld_does_not_earn_author_credit_and_facts_dedup() -> None:
+    md_with_placeholder = """# Sample App v2.4
+
+Sample App v2.4 processes 100 requests per second.
+
+## Repeat v2.4 Heading
+
+Sample App v2.4 runs on 100 requests per second.
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Sample App v2.4",
+  "author": {"@type": "Organization", "name": "[ADD AUTHOR OR COMPANY NAME]"},
+  "dateModified": "[ADD YOUR REAL NUMBER]"
+}
+</script>
+"""
+    doc = parse_document(md_with_placeholder)
+    assert doc.json_ld.has_author_or_publisher is False
+    assert doc.json_ld.has_date_modified is False
+
+    res = run_geo_audit_graph(md_with_placeholder, source_label="Sample App v2.4")
+    # Repeated title/version tokens across headings must not inflate unique fact_count.
+    assert res["fact_count_after"] == res["fact_count_before"]
+
+
+def test_serverless_storage_fails_closed_when_supabase_write_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from citabilitygraph.config import Settings
+    from citabilitygraph.storage import AuditStore, StorageUnavailableError
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        monkeypatch.setenv("VERCEL", "1")
+        cfg = Settings(
+            supabase_url="https://example.supabase.co",
+            supabase_anon_key="dummy-anon-key",
+            db_path=str(Path(tmpdir) / "fallback.db"),
+            workspace_id="default",
+            rate_limit_per_min=30,
+            cors_origins=("http://localhost:3000",),
+            openai_api_key="",
+            openai_model="gpt-4o-mini",
+        )
+        store = AuditStore(cfg)
+
+        def fail_post(*_args, **_kwargs):
+            raise httpx.ConnectError("simulated outage")
+
+        monkeypatch.setattr(httpx.Client, "post", fail_post)
+        sample = run_geo_audit_graph(SAMPLES[0]["content"], source_label="test")
+        with pytest.raises(StorageUnavailableError):
+            store.save_audit(sample)
+
