@@ -240,7 +240,11 @@ export function RewriteStudio({ initialAuditId }: { initialAuditId?: string }) {
               Score {audit.original_score.toFixed(1)}
             </span>
           </div>
-          <pre className="p-4 text-xs sm:text-[13px] leading-relaxed font-mono text-[var(--ink-secondary)] whitespace-pre-wrap break-words max-h-[540px] overflow-y-auto">
+          <pre
+            tabIndex={0}
+            aria-label="Original document text"
+            className="p-4 text-xs sm:text-[13px] leading-relaxed font-mono text-[var(--ink-secondary)] whitespace-pre-wrap break-words max-h-[540px] overflow-y-auto"
+          >
             {audit.original_markdown}
           </pre>
         </section>
@@ -254,7 +258,11 @@ export function RewriteStudio({ initialAuditId }: { initialAuditId?: string }) {
               Score {audit.rewritten_score.toFixed(1)}
             </span>
           </div>
-          <div className="p-4 space-y-3 max-h-[540px] overflow-y-auto bg-[var(--surface-paper)]">
+          <div
+            tabIndex={0}
+            aria-label="GEO rewritten sections"
+            className="p-4 space-y-3 max-h-[540px] overflow-y-auto bg-[var(--surface-paper)]"
+          >
             {(() => {
               const originalByHeading = new Map(
                 splitSections(audit.original_markdown).map((s) => [s.heading.toLowerCase(), s.body]),
@@ -325,7 +333,11 @@ export function RewriteStudio({ initialAuditId }: { initialAuditId?: string }) {
             <span>{copiedKey === "jsonld" ? "Copied JSON-LD" : "Copy JSON-LD"}</span>
           </button>
         </div>
-        <pre className="p-4 sm:p-5 text-xs font-mono text-[var(--ink-primary)] bg-[var(--surface-canvas)]/50 overflow-x-auto max-h-[420px]">
+        <pre
+          tabIndex={0}
+          aria-label="Generated JSON-LD snippet code"
+          className="p-4 sm:p-5 text-xs font-mono text-[var(--ink-primary)] bg-[var(--surface-canvas)]/50 overflow-x-auto max-h-[420px]"
+        >
           {audit.generated_jsonld}
         </pre>
       </section>

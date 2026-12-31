@@ -192,7 +192,11 @@ export function AuditWorkspace({ initialAuditId }: { initialAuditId?: string }) 
       </div>
 
       <section aria-label="Document input controls" className="ui-panel rounded-lg overflow-hidden">
-        <div className="px-4 sm:px-5 pt-3 border-b border-[var(--border-crisp)] flex flex-wrap items-center gap-1.5 bg-[var(--surface-canvas)]/60">
+        <div
+          role="tablist"
+          aria-label="Document input mode"
+          className="px-4 sm:px-5 pt-3 border-b border-[var(--border-crisp)] flex flex-wrap items-center gap-1.5 bg-[var(--surface-canvas)]/60"
+        >
           {[
             { id: "sample" as const, label: "Sample Pages", icon: Sparkle },
             { id: "paste" as const, label: "Paste HTML / MD", icon: ClipboardText },
