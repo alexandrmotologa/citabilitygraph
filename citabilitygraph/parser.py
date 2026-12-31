@@ -15,7 +15,6 @@ _TABLE_ROW_RE = re.compile(r"^\|.+\|\s*$")
 _BULLET_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
 _HTML_TAG_HINT_RE = re.compile(r"<(?:html|head|body|article|main|section|div|p|h[1-6]|script|meta|table|ul|ol)\b", re.IGNORECASE)
 _META_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
-_AUTHOR_BYLINE_RE = re.compile(r"\b(?:by|author)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\b")
 _FACT_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|b|mo|month|yr|year|seat|user))?", re.IGNORECASE),
     re.compile(r"\b\d+(?:\.\d+)?\s?%"),
@@ -115,8 +114,6 @@ class ParsedDocument:
     passages: list[Passage]
     json_ld: JsonLdFindings
     total_words: int
-    raw_has_author_hint: bool = False
-    raw_has_date_hint: bool = False
 
 
 class _SafeHTMLToMarkdown(HTMLParser):
@@ -285,6 +282,10 @@ def _extract_inline_jsonld_from_markdown(text: str) -> tuple[str, list[str]]:
     return cleaned, scripts
 
 
+def _is_placeholder_value(val: Any) -> bool:
+    return isinstance(val, str) and val.strip().upper().startswith("[ADD ")
+
+
 def _inspect_json_ld_node(node: Any, findings: JsonLdFindings) -> None:
     if isinstance(node, list):
         for item in node:
@@ -307,23 +308,28 @@ def _inspect_json_ld_node(node: Any, findings: JsonLdFindings) -> None:
         if schema_type in RECOMMENDED_SCHEMA_TYPES and schema_type not in findings.recommended_types_present:
             findings.recommended_types_present.append(schema_type)
 
-    if node.get("dateModified"):
+    mod_date = node.get("dateModified")
+    if mod_date and not _is_placeholder_value(mod_date):
         findings.has_date_modified = True
-        findings.date_value = str(node["dateModified"])[:32]
-    if node.get("datePublished"):
+        findings.date_value = str(mod_date)[:32]
+    pub_date = node.get("datePublished")
+    if pub_date and not _is_placeholder_value(pub_date):
         findings.has_date_published = True
         if not findings.date_value:
-            findings.date_value = str(node["datePublished"])[:32]
+            findings.date_value = str(pub_date)[:32]
 
     author = node.get("author") or node.get("publisher")
     if author:
-        findings.has_author_or_publisher = True
         if isinstance(author, dict):
             name = author.get("name")
-            if name and not findings.author_value:
-                findings.author_value = str(name)[:80]
-        elif isinstance(author, str) and not findings.author_value:
-            findings.author_value = author[:80]
+            if name and not _is_placeholder_value(name):
+                findings.has_author_or_publisher = True
+                if not findings.author_value:
+                    findings.author_value = str(name)[:80]
+        elif isinstance(author, str) and not _is_placeholder_value(author):
+            findings.has_author_or_publisher = True
+            if not findings.author_value:
+                findings.author_value = author[:80]
 
     graph = node.get("@graph")
     if isinstance(graph, list):
@@ -555,8 +561,6 @@ def parse_document(raw_content: str, label_hint: str = "") -> ParsedDocument:
 
     json_ld = analyze_json_ld(scripts, meta_dates, meta_authors, clean_md)
     total_words = sum(p.word_count for p in passages)
-    raw_has_author_hint = bool(meta_authors or _AUTHOR_BYLINE_RE.search(clean_md))
-    raw_has_date_hint = bool(meta_dates or _META_DATE_RE.search(clean_md))
 
     return ParsedDocument(
         title=title[:140],
@@ -565,6 +569,4 @@ def parse_document(raw_content: str, label_hint: str = "") -> ParsedDocument:
         passages=passages,
         json_ld=json_ld,
         total_words=total_words,
-        raw_has_author_hint=raw_has_author_hint,
-        raw_has_date_hint=raw_has_date_hint,
     )

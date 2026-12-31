@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import os
 import sqlite3
 import threading
 import time
@@ -18,6 +19,10 @@ import httpx
 from .config import Settings
 
 logger = logging.getLogger("citabilitygraph.storage")
+
+
+class StorageUnavailableError(RuntimeError):
+    """Raised when the primary persistent store fails in a serverless runtime."""
 
 
 class AuditStore:
@@ -98,7 +103,6 @@ class AuditStore:
                     )
                     """
                 )
-                conn.commit()
 
     def _supabase_headers(self, prefer: str = "") -> dict[str, str]:
         headers = {
@@ -204,6 +208,9 @@ class AuditStore:
         rew = float(row.get("rewritten_score", 0.0))
         cited_before = sum(1 for m in matrix if m.get("status") == "cited")
         cited_after = sum(1 for m in matrix_after if m.get("status") == "cited")
+        unique_facts_before = {m.lower() for p in passages for m in p.get("fact_matches", [])}
+        unique_facts_after = {m.lower() for p in passages_after for m in p.get("fact_matches", [])}
+        doc_title = passages[0].get("heading", row["source_label"]) if passages else row["source_label"]
 
         return {
             "audit_id": row["audit_id"],
@@ -211,6 +218,9 @@ class AuditStore:
             "source_label": row["source_label"],
             "source_mode": row.get("source_mode", "paste"),
             "source_url": row.get("source_url"),
+            "document_title": doc_title,
+            "total_words_before": sum(int(p.get("word_count", 0)) for p in passages),
+            "total_words_after": sum(int(p.get("word_count", 0)) for p in passages_after),
             "original_score": orig,
             "rewritten_score": rew,
             "score_delta": round(rew - orig, 1),
@@ -236,8 +246,8 @@ class AuditStore:
             "invisible_passage_count": sum(1 for p in passages if p.get("citation_status") == "invisible"),
             "fluff_count_before": sum(len(p.get("fluff_matches", [])) for p in passages),
             "fluff_count_after": sum(len(p.get("fluff_matches", [])) for p in passages_after),
-            "fact_count_before": sum(int(p.get("fact_count", 0)) for p in passages),
-            "fact_count_after": sum(int(p.get("fact_count", 0)) for p in passages_after),
+            "fact_count_before": len(unique_facts_before),
+            "fact_count_after": len(unique_facts_after),
             "created_at": row.get("created_at", ""),
         }
 
@@ -267,6 +277,8 @@ class AuditStore:
                 logger.warning("supabase_insert_error", extra={"error": exc.__class__.__name__})
 
         if not saved_to_supabase:
+            if self._supabase_available and os.getenv("VERCEL"):
+                raise StorageUnavailableError("Primary database is temporarily unavailable. Please retry.")
             with self._lock:
                 with self._sqlite_session() as conn:
                     conn.execute(
@@ -466,8 +478,12 @@ class AuditStore:
                     if resp.status_code == 200:
                         rows = resp.json()
                         deleted = bool(rows)
+                    elif os.getenv("VERCEL"):
+                        raise StorageUnavailableError("Primary database delete failed. Please retry.")
             except httpx.HTTPError as exc:
                 logger.warning("supabase_delete_error", extra={"error": exc.__class__.__name__})
+                if os.getenv("VERCEL"):
+                    raise StorageUnavailableError("Primary database delete failed. Please retry.") from exc
 
         with self._lock:
             with self._sqlite_session() as conn:

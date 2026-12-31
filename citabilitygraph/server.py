@@ -16,7 +16,7 @@ from .config import MAX_CONTENT_CHARS, load_settings
 from .fetcher import FetchSecurityError, fetch_public_page
 from .graph import run_geo_audit_graph
 from .seed import SAMPLES
-from .storage import AuditStore
+from .storage import AuditStore, StorageUnavailableError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("citabilitygraph.server")
@@ -70,8 +70,21 @@ class AuditRequest(BaseModel):
 
 
 def _client_bucket_key(request: Request, scope: str) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",", 1)[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+    # Prefer proxy-controlled headers over spoofable leftmost X-Forwarded-For entries.
+    vercel_ip = request.headers.get("x-vercel-forwarded-for", "").strip()
+    if vercel_ip:
+        client_ip = vercel_ip.split(",", 1)[0].strip()
+    else:
+        real_ip = request.headers.get("x-real-ip", "").strip()
+        if real_ip:
+            client_ip = real_ip
+        else:
+            forwarded = request.headers.get("x-forwarded-for", "").strip()
+            if forwarded:
+                # Take the rightmost hop appended by the closest reverse proxy.
+                client_ip = forwarded.rsplit(",", 1)[-1].strip()
+            else:
+                client_ip = request.client.host if request.client else "unknown"
     return f"cg:{scope}:{client_ip[:64]}"
 
 
@@ -136,7 +149,10 @@ def create_audit(payload: AuditRequest, request: Request) -> JSONResponse:
     )
 
     if payload.persist:
-        saved = store.save_audit(result)
+        try:
+            saved = store.save_audit(result)
+        except StorageUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         return JSONResponse(status_code=201, content=saved)
 
     result["audit_id"] = "preview"
@@ -167,7 +183,10 @@ def get_audit_detail(audit_id: str) -> dict[str, Any]:
 def remove_audit(audit_id: str) -> dict[str, Any]:
     if not audit_id or len(audit_id) > 64:
         raise HTTPException(status_code=400, detail="Invalid audit_id.")
-    deleted = store.delete_audit(audit_id)
+    try:
+        deleted = store.delete_audit(audit_id)
+    except StorageUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not deleted:
         raise HTTPException(status_code=404, detail="Audit not found.")
     return {"deleted": True, "audit_id": audit_id}

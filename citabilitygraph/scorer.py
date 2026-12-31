@@ -226,12 +226,15 @@ def simulate_and_score(doc: ParsedDocument, queries: list[dict[str, str]]) -> Si
     coverage_score = round(coverage_ratio * WEIGHT_QUERY_COVERAGE, 2)
 
     # Dimension 2: Fact & Evidence Density (25 pts)
+    # Deduplicate factual tokens document-wide so repeating a title/version string across
+    # headings or FAQ scaffolds never inflates the fact count artificially.
     total_words = max(1, sum(p.word_count for p in passages))
-    total_facts = sum(p.fact_count for p in passages)
+    unique_facts = {match.lower() for p in passages for match in p.fact_matches}
+    total_facts = len(unique_facts)
     total_fluff = sum(len(p.fluff_matches) for p in passages)
     facts_per_100 = (total_facts / total_words) * 100.0
     fluff_per_100 = (total_fluff / total_words) * 100.0
-    # 6 verifiable facts per 100 words earns full raw fact credit before fluff penalty
+    # 5.5 unique verifiable facts per 100 words earns full raw fact credit before fluff penalty
     raw_fact = min(1.0, facts_per_100 / 5.5) * WEIGHT_FACT_DENSITY
     fluff_penalty = min(WEIGHT_FACT_DENSITY * 0.7, fluff_per_100 * 3.0)
     fact_score = round(max(0.0, raw_fact - fluff_penalty), 2)
