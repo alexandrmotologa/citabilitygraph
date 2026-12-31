@@ -160,8 +160,14 @@ export function HistoryView() {
                       {item.rewritten_score.toFixed(1)}
                     </td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums">
-                      <span className="ui-badge inline-flex rounded px-2 py-0.5 text-[11px] font-semibold bg-[#ecfdf5] text-[#065f46] border border-[#a7f3d0]">
-                        {item.score_delta >= 0 ? `+${item.score_delta.toFixed(1)}` : item.score_delta.toFixed(1)}
+                      <span
+                        className={`ui-badge inline-flex rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                          item.score_delta > 0
+                            ? "bg-[#ecfdf5] text-[#065f46] border-[#a7f3d0]"
+                            : "bg-[#f1f5f9] text-[#475569] border-[#cbd5e1]"
+                        }`}
+                      >
+                        {item.score_delta > 0 ? `+${item.score_delta.toFixed(1)}` : item.score_delta.toFixed(1)}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-[var(--ink-muted)] whitespace-nowrap">

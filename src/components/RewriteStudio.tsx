@@ -14,6 +14,34 @@ import {
 import type { AuditRecord } from "@/lib/types";
 import { ScoreBreakdown } from "./ScoreBreakdown";
 
+function splitSections(markdown: string): Array<{ heading: string; body: string }> {
+  const sections: Array<{ heading: string; body: string }> = [];
+  let currentHeading = "Overview";
+  let buf: string[] = [];
+
+  const flush = () => {
+    const body = buf.join("\n").trim();
+    if (body || sections.length > 0) {
+      sections.push({ heading: currentHeading, body });
+    }
+    buf = [];
+  };
+
+  for (const line of markdown.split("\n")) {
+    const match = /^(#{1,4})\s+(.+?)\s*$/.exec(line.trim());
+    if (match) {
+      if (buf.some((l) => l.trim().length > 0)) {
+        flush();
+      }
+      currentHeading = match[2];
+    } else {
+      buf.push(line);
+    }
+  }
+  flush();
+  return sections;
+}
+
 function highlightPlaceholders(text: string): ReactNode {
   const token = "[ADD YOUR REAL NUMBER]";
   if (!text.includes(token)) return text;
@@ -226,9 +254,55 @@ export function RewriteStudio({ initialAuditId }: { initialAuditId?: string }) {
               Score {audit.rewritten_score.toFixed(1)}
             </span>
           </div>
-          <pre className="p-4 text-xs sm:text-[13px] leading-relaxed font-mono text-[var(--ink-primary)] whitespace-pre-wrap break-words max-h-[540px] overflow-y-auto">
-            {highlightPlaceholders(audit.rewritten_markdown)}
-          </pre>
+          <div className="p-4 space-y-3 max-h-[540px] overflow-y-auto bg-[var(--surface-paper)]">
+            {(() => {
+              const originalByHeading = new Map(
+                splitSections(audit.original_markdown).map((s) => [s.heading.toLowerCase(), s.body]),
+              );
+              return splitSections(audit.rewritten_markdown).map((section, idx) => {
+                const prevBody = originalByHeading.get(section.heading.toLowerCase());
+                const kind =
+                  prevBody === undefined
+                    ? "added"
+                    : prevBody.trim() === section.body.trim()
+                      ? "kept"
+                      : "modified";
+                const badgeCls =
+                  kind === "added"
+                    ? "bg-[#ecfdf5] text-[#065f46] border-[#a7f3d0]"
+                    : kind === "modified"
+                      ? "bg-[#eff6ff] text-[#1e40af] border-[#bfdbfe]"
+                      : "bg-[#f1f5f9] text-[#475569] border-[#cbd5e1]";
+                const badgeLabel =
+                  kind === "added" ? "Added" : kind === "modified" ? "Modified" : "Unchanged";
+
+                return (
+                  <div
+                    key={`${section.heading}-${idx}`}
+                    className={`rounded-md border p-3 ${
+                      kind === "added"
+                        ? "border-[#a7f3d0] bg-[#f4fbf8]"
+                        : kind === "modified"
+                          ? "border-[#bfdbfe] bg-[#f8fbff]"
+                          : "border-[var(--border-crisp)] bg-[var(--surface-canvas)]/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <h3 className="font-display font-semibold text-xs text-[var(--ink-primary)] break-words">
+                        {section.heading}
+                      </h3>
+                      <span className={`ui-badge rounded border px-1.5 py-0.5 text-[10px] font-mono font-semibold ${badgeCls}`}>
+                        {badgeLabel}
+                      </span>
+                    </div>
+                    <pre className="text-xs leading-relaxed font-mono text-[var(--ink-secondary)] whitespace-pre-wrap break-words">
+                      {highlightPlaceholders(section.body)}
+                    </pre>
+                  </div>
+                );
+              });
+            })()}
+          </div>
         </section>
       </div>
 

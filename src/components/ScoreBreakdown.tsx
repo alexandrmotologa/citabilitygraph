@@ -92,18 +92,41 @@ export function ScoreBreakdown({
                   )}
                 </span>
               </div>
-              <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden relative">
-                {showComparison && after && (
+              {showComparison && after ? (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-10 text-[10px] font-mono text-[var(--ink-muted)] shrink-0">Before</span>
+                    <div className="h-1.5 flex-1 rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent-cobalt)] transition-all duration-300"
+                        style={{ width: `${pctBefore}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-10 text-[10px] font-mono text-[var(--ink-muted)] shrink-0">After</span>
+                    <div className="h-1.5 flex-1 rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          after.score > before.score
+                            ? "bg-[#059669]"
+                            : after.score < before.score
+                              ? "bg-[#d97706]"
+                              : "bg-[#64748b]"
+                        }`}
+                        style={{ width: `${pctAfter}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#059669]/35 absolute inset-y-0 left-0 transition-all duration-300"
-                    style={{ width: `${pctAfter}%` }}
+                    className="h-full rounded-full bg-[var(--accent-cobalt)] transition-all duration-300"
+                    style={{ width: `${pctBefore}%` }}
                   />
-                )}
-                <div
-                  className="h-full rounded-full bg-[var(--accent-cobalt)] relative transition-all duration-300"
-                  style={{ width: `${pctBefore}%` }}
-                />
-              </div>
+                </div>
+              )}
             </div>
           );
         })}

@@ -25,6 +25,7 @@ export function AuditWorkspace({ initialAuditId }: { initialAuditId?: string }) 
   const [selectedSampleId, setSelectedSampleId] = useState<string>("fluffy-saas-pricing");
   const [pasteContent, setPasteContent] = useState<string>("");
   const [pasteLabel, setPasteLabel] = useState<string>("");
+  const [urlLabel, setUrlLabel] = useState<string>("");
   const [targetUrl, setTargetUrl] = useState<string>("");
 
   const [audit, setAudit] = useState<AuditRecord | null>(null);
@@ -120,7 +121,7 @@ export function AuditWorkspace({ initialAuditId }: { initialAuditId?: string }) 
         result = await runAudit({
           mode: "url",
           url: targetUrl.trim(),
-          label: pasteLabel.trim() || undefined,
+          label: urlLabel.trim() || undefined,
           persist: true,
         });
       } else {
@@ -308,8 +309,8 @@ export function AuditWorkspace({ initialAuditId }: { initialAuditId?: string }) 
                 <input
                   id="url-label"
                   type="text"
-                  value={pasteLabel}
-                  onChange={(e) => setPasteLabel(e.target.value)}
+                  value={urlLabel}
+                  onChange={(e) => setUrlLabel(e.target.value)}
                   placeholder="e.g. Competitor Benchmark"
                   className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
                 />
